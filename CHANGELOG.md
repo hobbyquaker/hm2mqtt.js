@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **openccu-lite: the alarm areas of the alarm system addon, in Home Assistant as alarm panels.** hm2mqtt follows the
+  addon's interface `Alarm` wherever the system runs it, whatever `--interfaces` says (`--no-alarm` leaves it out),
+  and announces each area as an `alarm_control_panel`: its state from the area's state (disarmed, arming, armed
+  home, armed away, pending, triggered), Arm home / Arm away / Disarm as the area's perimeter and full protection, no
+  code. Alarm, pre-alarm, ready, open sensors, delay, alarm sensor, alarm kind and arm level are entities beside it;
+  silence, acknowledge and panic are buttons that are disabled until enabled in Home Assistant. A command the addon
+  refuses (its switch "Scharf/Unscharf über lite-rpc erlauben" off, a sensor open, armed at the other level) is a
+  warning that says why, and the area's state is published again.
+
+### Changed
+
+- The warning about duplicate channel names no longer counts a device named like its own channel.
+
 ## 3.11.0
 
 ### Added

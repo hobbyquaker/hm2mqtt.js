@@ -71,6 +71,11 @@ export const NOT_APPLICABLE = {
 export const OPTIONS = {
     // --- CCU ---------------------------------------------------------------------------------
     interfaces: {group: 'ccu', widget: 'interfaces', de: 'Schnittstellen', en: 'Interfaces'},
+    alarm: {
+        group: 'ccu',
+        de: 'Alarmbereiche des Alarmanlagen-Addons (openccu-lite)',
+        en: 'Alarm areas of the alarm system addon (openccu-lite)',
+    },
 
     // --- MQTT --------------------------------------------------------------------------------
     'mqtt-url': {group: 'mqtt', widget: 'mqtt-url', de: 'Broker-URL', en: 'Broker URL'},

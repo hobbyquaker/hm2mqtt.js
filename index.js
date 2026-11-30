@@ -32,7 +32,10 @@ import {
     isLocalHost,
     regaPort,
     INTERFACE_NAMES,
+    ADDON_INTERFACE_NAMES,
+    ALL_INTERFACE_NAMES,
 } from './lib/interfaces.js';
+import {ALARM_INTERFACE, refusal as alarmRefusal, refusalMessage} from './lib/alarm.js';
 import {RpcServers, RpcConnection} from './lib/rpc.js';
 import {backoffConnect} from './lib/broker.js';
 import {Metadata} from './lib/metadata.js';
@@ -783,7 +786,33 @@ async function setValue(address, datapoint, value) {
         log.debug('no paramset description for', iface, address, datapoint);
     }
     const cast = castValue(value, description);
-    return throttled(`${iface}.${address}.${datapoint}`, () => conn.methodCall('setValue', [address, datapoint, cast]));
+    const call = () => conn.methodCall('setValue', [address, datapoint, cast]);
+    return throttled(
+        `${iface}.${address}.${datapoint}`,
+        iface === ALARM_INTERFACE ? () => alarmWrite(address, datapoint, cast, call) : call,
+    );
+}
+
+/**
+ * A write to an alarm area: a refusal of the addon (the area's switch is off, it is not ready, it
+ * is armed at the other level) is a warning that says why and what to do, and the area's state
+ * is published again, so a controller that showed the command's state goes back to the real one.
+ */
+async function alarmWrite(address, datapoint, value, call) {
+    try {
+        return await call();
+    } catch (err) {
+        const refused = alarmRefusal(err);
+        if (!refused) {
+            throw err;
+        }
+        const device = address.split(':')[0];
+        log.warn(refusalMessage(datapoint, value, channelName(address) || channelName(device) || device, refused));
+        const current = values.get(ALARM_INTERFACE, address, 'STATE');
+        if (current) {
+            publishMessage(current, {retain: true});
+        }
+    }
 }
 
 /**
@@ -1054,15 +1083,23 @@ function publishStored(ref, v) {
     publishMessage(message, {retain: !isEvent(datapoint, description)});
 }
 
+/**
+ * The addons' interfaces to follow on openccu-lite (the alarm addon's areas, --alarm): where the
+ * system runs them, whatever --interfaces says - an addon's interface is not a CCU's.
+ */
+function addonInterfaces() {
+    return config.alarm && (remote || choice.kind === 'on-system') ? ADDON_INTERFACE_NAMES : [];
+}
+
 /** The interfaces of a remote openccu-lite: the configured ones it runs (or all it runs, with auto). */
 function liteInterfaces(listed) {
     const offered = hub.interfaceNames();
-    const wanted = listed || INTERFACE_NAMES;
+    const wanted = [...(listed || INTERFACE_NAMES), ...addonInterfaces()];
     const missing = (listed || []).filter((iface) => !offered.includes(iface));
     if (missing.length > 0) {
         log.info('openccu-lite does not run', missing.join(', '), '- left out until it does');
     }
-    return INTERFACE_NAMES.filter((iface) => wanted.includes(iface) && offered.includes(iface));
+    return ALL_INTERFACE_NAMES.filter((iface) => wanted.includes(iface) && offered.includes(iface));
 }
 
 /** Every value the system has, published retained. */
@@ -1080,7 +1117,10 @@ function wireHub(listed) {
     hub.on('values', publishAllStored);
     hub.on('stored', (ev) => publishStored(ev.ref, ev));
     hub.on('interface', ({interface: iface, state}) => {
-        if (['added', 'up', 'restarted'].includes(state) && (listed || INTERFACE_NAMES).includes(iface)) {
+        if (
+            ['added', 'up', 'restarted'].includes(state) &&
+            [...(listed || INTERFACE_NAMES), ...addonInterfaces()].includes(iface)
+        ) {
             addInterface(iface);
         }
     });
@@ -1142,8 +1182,12 @@ function attachProvider() {
 }
 
 function warnDuplicateNames() {
+    // channels only: a device named like its channel (an alarm area, a one-channel device) shares
+    // no topic with it
     const duplicates = Object.entries(
-        Object.values(regaSync.channelNames).reduce((acc, name) => ((acc[name] = (acc[name] || 0) + 1), acc), {}),
+        Object.entries(regaSync.channelNames)
+            .filter(([address]) => address.includes(':'))
+            .reduce((acc, [, name]) => ((acc[name] = (acc[name] || 0) + 1), acc), {}),
     )
         .filter(([, n]) => n > 1)
         .map(([name]) => name);
@@ -1216,6 +1260,9 @@ async function start() {
     }
     const listed = parseInterfaces(config.interfaces);
     enabled = listed || (await probeInterfaces(ccuIp, {tls: config.ccuTls, local: localMode}));
+    // the addons' interfaces on the system's loopback (the alarm addon may not be installed)
+    const addons = localMode ? addonInterfaces() : [];
+    enabled = [...enabled, ...(await probeInterfaces(ccuIp, {local: true, names: addons}))];
     if (enabled.length === 0) {
         // nothing answers yet: on the box itself the interface processes are still starting, which is
         // no fault; the probe goes on (B-1)
@@ -1248,12 +1295,9 @@ async function start() {
     await Promise.all(enabled.map((iface) => connections[iface].start()));
     updateConnected();
     adapter.publishInfo();
-    if (!listed) {
-        interfaceWatch = watchInterfaces(
-            ccuIp,
-            INTERFACE_NAMES.filter((iface) => !enabled.includes(iface)),
-            {tls: config.ccuTls, local: localMode, onFound: addInterface},
-        );
+    const watched = [...(listed ? [] : INTERFACE_NAMES), ...addons].filter((iface) => !enabled.includes(iface));
+    if (watched.length > 0) {
+        interfaceWatch = watchInterfaces(ccuIp, watched, {tls: config.ccuTls, local: localMode, onFound: addInterface});
     }
 
     timers.push(setInterval(publishCounters, COUNTER_INTERVAL_MS));
@@ -1298,7 +1342,7 @@ function addInterface(iface) {
     if (enabled.includes(iface)) {
         return;
     }
-    enabled = INTERFACE_NAMES.filter((name) => name === iface || enabled.includes(name));
+    enabled = ALL_INTERFACE_NAMES.filter((name) => name === iface || enabled.includes(name));
     log.info('interface', iface, 'answers now - interfaces:', enabled.join(', '));
     connections[iface] = createConnection(iface);
     publishItem(`interface/${iface}/connected`, false);

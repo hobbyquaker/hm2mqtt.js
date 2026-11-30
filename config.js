@@ -44,6 +44,12 @@ export const OPTIONS = {
         describe:
             'talk to the CCU processes directly (binrpc 32001/32000, hmipserver 32010, ReGa 8183) - default: probe when the address is local',
     },
+    alarm: {
+        type: 'boolean',
+        describe:
+            'openccu-lite: the alarm areas of the alarm addon (interface Alarm) - followed where the system runs it, whatever --interfaces says; Home Assistant gets each area as an alarm panel',
+        default: true,
+    },
     'bidcos-binrpc': {
         type: 'boolean',
         describe: 'talk binrpc instead of xmlrpc to BidCos-RF and BidCos-Wired',
