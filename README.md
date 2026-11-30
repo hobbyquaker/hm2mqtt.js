@@ -473,7 +473,7 @@ garage doors, variables/programs as entities.
 On openccu-lite with the alarm system addon, each alarm area is a device `area-<key>` (type `ALARM-AREA`) of the
 addon's interface `Alarm`, named as the area is in the system. hm2mqtt follows that interface wherever the system
 runs it - on the system itself over the loopback, elsewhere through the system's API - whatever `--interfaces` says;
-`--no-alarm` leaves it out. Its values are normal topics (`status/<area>/STATE`, `READY`, `ALARM`, …).
+`--no-alarm` leaves it out. Its values are normal topics (`status/<area>/STATE`, `READY`, `ALARM`, …), published retained when hm2mqtt connects and on every change.
 
 Home Assistant gets each area as an **alarm panel** (`alarm_control_panel`):
 

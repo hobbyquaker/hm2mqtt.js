@@ -171,6 +171,10 @@ describe('Home Assistant: an area as an alarm panel', () => {
         assert.equal(c['1_ALARM'].p, 'binary_sensor');
         assert.equal(c['1_ALARM'].dev_cla, 'safety');
         assert.equal(c['1_ALARM'].en, undefined);
+        // named by what they are: Home Assistant puts the area's name in front
+        assert.equal(c['1_ALARM'].name, 'Alarm');
+        assert.equal(c['1_OPEN_SENSORS'].name, 'Open sensors');
+        assert.equal(c['1_PANIC'].name, 'Panic');
         assert.equal(c['1_PREALARM'].p, 'binary_sensor');
         assert.equal(c['1_READY'].p, 'binary_sensor');
         assert.equal(c['1_OPEN_SENSORS'].p, 'sensor');

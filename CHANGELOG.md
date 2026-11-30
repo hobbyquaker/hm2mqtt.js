@@ -11,7 +11,8 @@
   code. Alarm, pre-alarm, ready, open sensors, delay, alarm sensor, alarm kind and arm level are entities beside it;
   silence, acknowledge and panic are buttons that are disabled until enabled in Home Assistant. A command the addon
   refuses (its switch "Scharf/Unscharf über lite-rpc erlauben" off, a sensor open, armed at the other level) is a
-  warning that says why, and the area's state is published again.
+  warning that says why, and the area's state is published again. On the system itself the areas' values are read when hm2mqtt connects, so
+  Home Assistant knows an area's state before it first changes.
 
 ### Changed
 

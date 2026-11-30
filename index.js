@@ -35,7 +35,7 @@ import {
     ADDON_INTERFACE_NAMES,
     ALL_INTERFACE_NAMES,
 } from './lib/interfaces.js';
-import {ALARM_INTERFACE, refusal as alarmRefusal, refusalMessage} from './lib/alarm.js';
+import {ALARM_INTERFACE, AREA_CHANNEL_TYPE, refusal as alarmRefusal, refusalMessage} from './lib/alarm.js';
 import {RpcServers, RpcConnection} from './lib/rpc.js';
 import {backoffConnect} from './lib/broker.js';
 import {Metadata} from './lib/metadata.js';
@@ -794,6 +794,32 @@ async function setValue(address, datapoint, value) {
 }
 
 /**
+ * An alarm area's values, read once its device is announced: the interface sends events only for
+ * changes, and on the system itself there is no store to read them from, so without this a
+ * controller would not know an area's state until it changes. Through the system's API the values
+ * come at connect anyway.
+ */
+async function readAlarmValues(devices) {
+    const conn = connections[ALARM_INTERFACE];
+    for (const device of devices) {
+        if (!conn || !device || device.TYPE !== AREA_CHANNEL_TYPE) {
+            continue;
+        }
+        try {
+            const paramset = await conn.methodCall('getParamset', [device.ADDRESS, 'VALUES']);
+            for (const [datapoint, value] of Object.entries(paramset || {})) {
+                if (ignored(ALARM_INTERFACE, device.ADDRESS, datapoint)) {
+                    continue;
+                }
+                publishMessage(values.stored({iface: ALARM_INTERFACE, channel: device.ADDRESS, datapoint, value}));
+            }
+        } catch (err) {
+            log.warn('alarm area', device.ADDRESS + ': reading its values failed:', err.message);
+        }
+    }
+}
+
+/**
  * A write to an alarm area: a refusal of the addon (the area's switch is off, it is not ready, it
  * is armed at the other level) is a warning that says why and what to do, and the area's state
  * is published again, so a controller that showed the command's state goes back to the real one.
@@ -1032,6 +1058,10 @@ function wireConnection(iface, conn) {
                 setTimeout(() => releaseEvents(iface), DEVICES_WAIT_MS).unref();
             }
             fetchDescriptions(iface);
+            if (iface === ALARM_INTERFACE && !remote) {
+                // the areas known from the last run: the interface announces only new ones
+                fetchChain = fetchChain.then(() => readAlarmValues(Object.values(metadata.devices[iface] || {})));
+            }
         }
     });
     conn.on('event', (event) => onEvent(iface, event));
@@ -1052,6 +1082,10 @@ function wireConnection(iface, conn) {
             adapter.publishInfo();
         } else {
             releaseEvents(iface);
+        }
+        if (iface === ALARM_INTERFACE && !remote && added.length > 0) {
+            // after the descriptions, so the values are cast and named as the events' are
+            fetchChain = fetchChain.then(() => readAlarmValues(devices.filter((d) => added.includes(d.ADDRESS))));
         }
     });
     conn.on('deleteDevices', (addresses) => {
