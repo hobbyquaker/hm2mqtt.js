@@ -88,9 +88,13 @@ test('off (the default): the payloads of before, byte for byte, for every known 
         }
         // mqtt-interfaces-core 0.17.1 changed its default state template (a JSON boolean renders as
         // true/false); with the template of before put back the payloads are 3.10.3's exactly
+        // and since 3.12.2 ACTUAL_TEMPERATURE on channel 0, the temperature inside an HmIP actuator,
+        // is a diagnostic entity: the only temperature with an entity category, taken out again here
         const json = JSON.stringify(out)
             .split(JSON.stringify(VALUE_TEMPLATE))
-            .join(JSON.stringify('{{ value_json.val }}'));
+            .join(JSON.stringify('{{ value_json.val }}'))
+            .split('"dev_cla":"temperature","ent_cat":"diagnostic"')
+            .join('"dev_cla":"temperature"');
         const hash = crypto.createHash('sha256').update(json).digest('hex');
         assert.equal(hash, BEFORE, `model ${model}: the payloads changed`);
     }

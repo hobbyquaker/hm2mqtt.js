@@ -446,19 +446,19 @@ CCU knows works: the `CONTROL` hint of a channel's primary datapoint decides the
 (`SWITCH.STATE`, `DIMMER.LEVEL`, `BLIND.LEVEL`, `DOOR_SENSOR.STATE`, `HEATING_CONTROL(_HMIP).SETPOINT`,
 `LOCK.STATE`, `BUTTON.SHORT`, …), the channel type covers the older HM devices.
 
-| role                                                   | entity                                                                                                                                        |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| switch (HM `SWITCH`, HmIP `*_VIRTUAL_RECEIVER`)        | `switch`; HmIP: state from the `SWITCH_TRANSMITTER` channel, first receiver enabled, receivers 2/3 disabled by default                        |
-| dimmer                                                 | `light` with brightness (`LEVEL` 0..1 ↔ 0..100 %)                                                                                             |
-| blind / shutter                                        | `cover` with position, `STOP`, tilt (`LEVEL_2`) when present; open/closed/opening/closing from the `LEVEL` message (`mqsh-extended`)          |
-| thermostat (HM and HmIP)                               | `climate`: setpoint, current temperature/humidity, modes `auto`/`heat`, preset `boost` (HM also `comfort`/`eco`), action                      |
-| contact, rotary handle, motion, presence, smoke, water | `binary_sensor` with device class (rotary handle also a `closed/tilted/open` sensor)                                                          |
-| key                                                    | `event` per key channel with `press_short`, `press_long`, … (from the aggregate `<channel>/PRESS` item)                                       |
-| lock (KEYMATIC)                                        | `lock`                                                                                                                                        |
-| energy meter, weather                                  | `sensor`s with device/state classes and units                                                                                                 |
-| maintenance (`:0`)                                     | `LOW_BAT` battery sensor enabled; `RSSI_*`, `OPERATING_VOLTAGE`, `UNREACH`, `DUTY_CYCLE`, … diagnostic, disabled                              |
-| alarm area (openccu-lite)                              | `alarm_control_panel`, see [Alarm areas](#alarm-areas-openccu-lite)                                                                           |
-| everything else                                        | generic `sensor`/`binary_sensor`/`switch`/`select`/`number`/`button` from the description, disabled by default (`--no-ha-generic` drops them) |
+| role                                                   | entity                                                                                                                                                                      |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| switch (HM `SWITCH`, HmIP `*_VIRTUAL_RECEIVER`)        | `switch`; HmIP: state from the `SWITCH_TRANSMITTER` channel, first receiver enabled, receivers 2/3 disabled by default                                                      |
+| dimmer                                                 | `light` with brightness (`LEVEL` 0..1 ↔ 0..100 %)                                                                                                                           |
+| blind / shutter                                        | `cover` with position, `STOP`, tilt (`LEVEL_2`) when present; open/closed/opening/closing from the `LEVEL` message (`mqsh-extended`)                                        |
+| thermostat (HM and HmIP)                               | `climate`: setpoint, current temperature/humidity, modes `auto`/`heat`, preset `boost` (HM also `comfort`/`eco`), action                                                    |
+| contact, rotary handle, motion, presence, smoke, water | `binary_sensor` with device class (rotary handle also a `closed/tilted/open` sensor)                                                                                        |
+| key                                                    | `event` per key channel with `press_short`, `press_long`, … (from the aggregate `<channel>/PRESS` item)                                                                     |
+| lock (KEYMATIC)                                        | `lock`                                                                                                                                                                      |
+| energy meter, weather                                  | `sensor`s with device/state classes and units                                                                                                                               |
+| maintenance (`:0`)                                     | `LOW_BAT` battery sensor enabled; `RSSI_*`, `OPERATING_VOLTAGE`, `UNREACH`, `DUTY_CYCLE`, … diagnostic, disabled; `ACTUAL_TEMPERATURE` (inside an HmIP actuator) diagnostic |
+| alarm area (openccu-lite)                              | `alarm_control_panel`, see [Alarm areas](#alarm-areas-openccu-lite)                                                                                                         |
+| everything else                                        | generic `sensor`/`binary_sensor`/`switch`/`select`/`number`/`button` from the description, disabled by default (`--no-ha-generic` drops them)                               |
 
 The entities use the normal topics; three small additions make HA's single-topic conventions work:
 `set/<channel>/LEVEL` accepts `OPEN`, `CLOSE`, `STOP`, `ON` (restore last level) and `OFF`; HM

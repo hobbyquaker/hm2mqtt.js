@@ -318,6 +318,59 @@ describe('discoveryModel', () => {
         assert.equal(sw.val_tpl.includes("'1', 'true', 'on'"), true);
     });
 
+    test('ACTUAL_TEMPERATURE: diagnostic on channel 0 (the temperature inside an HmIP actuator), a measurement elsewhere', () => {
+        // every actuator of the real CCU that reports its internal temperature on the maintenance channel
+        const actuators = ['HmIP-BSM', 'HMIP-PSM', 'HmIP-BDT', 'HmIP-FBL', 'HmIP-BSL', 'HmIP-DRSI4', 'HmIP-MOD-OC8'];
+        for (const model of actuators) {
+            const chip = byModel(blocks, model).components['0_ACTUAL_TEMPERATURE'];
+            assert.equal(chip.ent_cat, 'diagnostic', model);
+            // nothing else of the entity changes: topic, unique id, classes, enabled by default
+            assert.equal(chip.p, 'sensor');
+            assert.equal(chip.dev_cla, 'temperature');
+            assert.equal(chip.stat_cla, 'measurement');
+            assert.equal(chip.unit_of_meas, '°C');
+            assert.equal(chip.en, undefined);
+            assert.match(chip.uniq_id, /_0_ACTUAL_TEMPERATURE$/);
+            assert.match(chip.stat_t, /^hm\/status\/[^/]*:0\/ACTUAL_TEMPERATURE$/);
+        }
+
+        // a thermostat's room temperature stays the climate entity's current temperature
+        for (const model of ['HmIP-eTRV-2', 'HmIP-WTH-2', 'HmIP-STHD']) {
+            const b = byModel(blocks, model);
+            assert.match(b.components['1_CLIMATE'].curr_temp_t, /:1\/ACTUAL_TEMPERATURE$/, model);
+            assert.equal(b.components['1_CLIMATE'].ent_cat, undefined, model);
+            assert.equal(b.components['0_ACTUAL_TEMPERATURE'], undefined, model);
+        }
+
+        // a temperature sensor: the same datapoint on channel 0 and on channel 1 of one device
+        const temperature = {TYPE: 'FLOAT', UNIT: '°C', OPERATIONS: 5, MIN: -3276.8, MAX: 3276.7, DEFAULT: 0};
+        const list = {
+            SENSOR: {ADDRESS: 'SENSOR', TYPE: 'HmIP-TEST', CHILDREN: ['SENSOR:0', 'SENSOR:1', 'SENSOR:2']},
+            'SENSOR:0': {ADDRESS: 'SENSOR:0', TYPE: 'MAINTENANCE', PARENT: 'SENSOR', PARENT_TYPE: 'HmIP-TEST'},
+            'SENSOR:1': {ADDRESS: 'SENSOR:1', TYPE: 'CLIMATE_TRANSCEIVER', PARENT: 'SENSOR', PARENT_TYPE: 'HmIP-TEST'},
+            'SENSOR:2': {ADDRESS: 'SENSOR:2', TYPE: 'CLIMATE_TRANSCEIVER', PARENT: 'SENSOR', PARENT_TYPE: 'HmIP-TEST'},
+        };
+        const sensor = byModel(
+            discoveryModel(
+                ctx({
+                    devices: {'HmIP-RF': list},
+                    description: () => ({ACTUAL_TEMPERATURE: temperature}),
+                    channelName: (address) => address,
+                }),
+            ),
+            'HmIP-TEST',
+        );
+        assert.equal(sensor.components['0_ACTUAL_TEMPERATURE'].ent_cat, 'diagnostic');
+        for (const key of ['1_ACTUAL_TEMPERATURE', '2_ACTUAL_TEMPERATURE']) {
+            const room = sensor.components[key];
+            assert.equal(room.p, 'sensor');
+            assert.equal('ent_cat' in room, false, key);
+            assert.equal(room.dev_cla, 'temperature');
+            assert.equal(room.stat_cla, 'measurement');
+            assert.equal(room.en, undefined);
+        }
+    });
+
     test("suggestedArea: the room the roomed channels share, else the lowest-numbered roomed channel's first (task 28)", () => {
         const chs = (...addresses) => addresses.map((ADDRESS) => ({ADDRESS}));
         const by = (map) => (address) => map[address];

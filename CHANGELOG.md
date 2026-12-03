@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Home Assistant: the internal temperature of HmIP actuators is a diagnostic entity.** HmIP actuators (HmIP-BROLL,
+  -BSM, -FSM, -PS, -MOD-OC8 and others) report `ACTUAL_TEMPERATURE` on their maintenance channel 0: the temperature
+  inside the device, not the room's. hm2mqtt announced it as an ordinary temperature sensor, so Home Assistant and
+  whatever builds on its discovery could take it for a room temperature. It now carries `entity_category:
+diagnostic`, like the other values of channel 0. `ACTUAL_TEMPERATURE` of thermostats, wall thermostats and
+  temperature sensors is unchanged, and so are all topics, payloads and entity IDs.
+
 ## 3.12.1
 
 ### Fixed
