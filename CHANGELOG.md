@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Addon on openccu-lite: no reboot request after the installation, and an uninstall without error lines.** The
+  installer ended a fresh install with the code that asks for a reboot, which openccu-lite does not need: the system
+  starts the addon right after the install. The uninstall, which runs as the addon's own user there, tried to remove
+  its entry in `hm_addons.cfg`, its service script link, its web link and its directory, and printed "permission
+  denied" for each; the system removes them itself. On openccu-lite the installer now ends with 0, and the uninstall
+  only empties the addon's directory, its configuration with the broker credentials included. On a CCU3 and OpenCCU
+  nothing changes.
+
 ## 3.12.0
 
 ### Added

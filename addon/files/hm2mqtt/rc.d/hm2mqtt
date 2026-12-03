@@ -166,14 +166,23 @@ case "$1" in
 
     uninstall)
         Stop
-        $ADDON_DIR/bin/update_addon $ADDON
-        if [ -f /usr/local/etc/monit-hm2mqtt.cfg ]; then
-            rm -f /usr/local/etc/monit-hm2mqtt.cfg
-            [ -x /usr/bin/monit ] && /usr/bin/monit reload >/dev/null 2>&1
+        if IsLite; then
+            # On openccu-lite the system owns the registration. The uninstall runs as the addon's
+            # user, which may neither read hm_addons.cfg nor remove the rc.d entry, the www link or
+            # the addon directory itself - all of them root's - and the system removes each of them
+            # after this script (the addon directory once it is empty). So only the directory's
+            # content goes here, the configuration with its broker credentials included.
+            rm -rf "${ADDON_DIR:?}"/* "$ADDON_DIR"/.[!.]* 2>/dev/null
+        else
+            $ADDON_DIR/bin/update_addon $ADDON
+            if [ -f /usr/local/etc/monit-hm2mqtt.cfg ]; then
+                rm -f /usr/local/etc/monit-hm2mqtt.cfg
+                [ -x /usr/bin/monit ] && /usr/bin/monit reload >/dev/null 2>&1
+            fi
+            rm -f $CONF_DIR/rc.d/$ADDON
+            rm -rf $WWW_DIR
+            rm -rf $ADDON_DIR
         fi
-        rm -f $CONF_DIR/rc.d/$ADDON
-        rm -rf $WWW_DIR
-        rm -rf $ADDON_DIR
         logger -t $ADDON -p daemon.info "uninstalled hm2mqtt"
         ;;
 

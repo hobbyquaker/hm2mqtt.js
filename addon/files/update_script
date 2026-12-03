@@ -14,8 +14,16 @@ CONF_DIR=/usr/local/etc/config
 ADDON_DIR=$ADDONS_DIR/$ADDON
 WWW_DIR=$CONF_DIR/addons/www/$ADDON
 
-# 10 tells the WebUI this was a fresh install (it then offers a reboot), 0 an update
+# 10 tells the WebUI this was a fresh install (it then offers a reboot), 0 an update.
+# openccu-lite always gets 0 (at the end).
 EXITCODE=10
+
+# openccu-lite: a LITE= line in /VERSION, or its system service occulited - the rule rc.d/hm2mqtt
+# and the CGIs use. The CCU3's install chroot has neither and is a CCU.
+LITE=0
+if grep -q '^LITE=' /VERSION 2>/dev/null || [ -x /usr/bin/occulited ]; then
+    LITE=1
+fi
 
 mount | grep -q ' /usr/local ' || mount /usr/local
 
@@ -62,4 +70,10 @@ if [ -x /usr/bin/monit ]; then
 fi
 
 sync
+
+# openccu-lite needs no reboot for an addon: the system starts it in its unit right after the
+# install, and its Addons page would otherwise say that the installer asked for one. A CCU and
+# OpenCCU keep 10 on a fresh install.
+[ "$LITE" = 1 ] && EXITCODE=0
+
 exit $EXITCODE
